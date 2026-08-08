@@ -1,0 +1,19 @@
+{
+  "name": "social-gaming-messenger",
+  "private": true,
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "api": "npm run start:dev -w @sgm/api",
+    "api:build": "npm run build -w @sgm/api",
+    "mobile": "npm run start -w @sgm/mobile",
+    "mobile:tunnel": "npm run start:tunnel -w @sgm/mobile",
+    "db:push": "npm run prisma:push -w @sgm/api",
+    "db:seed": "npm run prisma:seed -w @sgm/api"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

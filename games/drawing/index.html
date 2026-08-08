@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Drawing Guess</title>
+  <style>
+    body { margin:0; background:#111827; color:#fff; font-family:system-ui; }
+    header { padding:12px 16px; }
+    canvas { width:100%; background:#fff; touch-action:none; display:block; }
+    .tools { display:flex; gap:8px; padding:12px; flex-wrap:wrap; }
+    button, input { border:0; border-radius:10px; padding:10px 12px; }
+    button { background:#334155; color:#fff; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1 style="margin:0;font-size:1.1rem">Drawing Guess</h1>
+    <p style="margin:6px 0 0;opacity:.7">Draw a word · friends guess in voice/chat</p>
+  </header>
+  <canvas id="c" height="420"></canvas>
+  <div class="tools">
+    <button id="clear">Clear</button>
+    <button id="done">Done round</button>
+    <input id="word" placeholder="Secret word" />
+  </div>
+  <script>
+    const canvas = document.getElementById('c');
+    const ctx = canvas.getContext('2d');
+    function resize(){ canvas.width = canvas.clientWidth * devicePixelRatio; ctx.scale(devicePixelRatio, devicePixelRatio); ctx.lineCap='round'; ctx.lineWidth=3; ctx.strokeStyle='#111'; }
+    resize();
+    let drawing=false, last=null;
+    function pos(e){
+      const t = e.touches ? e.touches[0] : e;
+      const r = canvas.getBoundingClientRect();
+      return { x: t.clientX - r.left, y: t.clientY - r.top };
+    }
+    function start(e){ drawing=true; last=pos(e); e.preventDefault(); }
+    function move(e){
+      if(!drawing) return;
+      const p = pos(e);
+      ctx.beginPath(); ctx.moveTo(last.x,last.y); ctx.lineTo(p.x,p.y); ctx.stroke();
+      last=p; e.preventDefault();
+    }
+    function end(){ drawing=false; }
+    canvas.addEventListener('mousedown', start);
+    canvas.addEventListener('mousemove', move);
+    window.addEventListener('mouseup', end);
+    canvas.addEventListener('touchstart', start, {passive:false});
+    canvas.addEventListener('touchmove', move, {passive:false});
+    canvas.addEventListener('touchend', end);
+    document.getElementById('clear').onclick = () => { ctx.clearRect(0,0,canvas.width,canvas.height); };
+    document.getElementById('done').onclick = () => {
+      if (window.ReactNativeWebView) {
+        window.ReactNativeWebView.postMessage(JSON.stringify({
+          type: 'game.ended',
+          results: { word: document.getElementById('word').value || null }
+        }));
+      }
+    };
+  </script>
+</body>
+</html>

@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Snake Together</title>
+  <style>
+    body { margin:0; background:#0f141c; color:#fff; font-family:system-ui; display:grid; place-items:center; min-height:100vh; }
+    canvas { background:#1a2230; border-radius:12px; touch-action:none; }
+    p { opacity:.7; }
+  </style>
+</head>
+<body>
+  <div style="text-align:center">
+    <h1>Snake Together</h1>
+    <p>Swipe to move · eat food · don't hit walls</p>
+    <canvas id="c" width="320" height="320"></canvas>
+    <p id="score">Score: 0</p>
+  </div>
+  <script>
+    const canvas = document.getElementById('c');
+    const ctx = canvas.getContext('2d');
+    const cell = 16;
+    let snake = [{x:10,y:10}];
+    let dir = {x:1,y:0};
+    let food = {x:15,y:10};
+    let score = 0;
+    let alive = true;
+
+    function placeFood() {
+      food = { x: Math.floor(Math.random()*20), y: Math.floor(Math.random()*20) };
+    }
+
+    function tick() {
+      if (!alive) return;
+      const head = { x: snake[0].x + dir.x, y: snake[0].y + dir.y };
+      if (head.x < 0 || head.y < 0 || head.x >= 20 || head.y >= 20 || snake.some(s => s.x===head.x && s.y===head.y)) {
+        alive = false;
+        document.getElementById('score').textContent = `Game over · Score ${score}`;
+        if (window.ReactNativeWebView) {
+          window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'game.ended', results: { score } }));
+        }
+        return;
+      }
+      snake.unshift(head);
+      if (head.x === food.x && head.y === food.y) {
+        score += 1;
+        document.getElementById('score').textContent = `Score: ${score}`;
+        placeFood();
+      } else snake.pop();
+
+      ctx.fillStyle = '#1a2230';
+      ctx.fillRect(0,0,320,320);
+      ctx.fillStyle = '#7dd3fc';
+      snake.forEach(s => ctx.fillRect(s.x*cell, s.y*cell, cell-1, cell-1));
+      ctx.fillStyle = '#fbbf24';
+      ctx.fillRect(food.x*cell, food.y*cell, cell-1, cell-1);
+    }
+
+    setInterval(tick, 140);
+
+    let sx=0, sy=0;
+    canvas.addEventListener('touchstart', e => { sx=e.touches[0].clientX; sy=e.touches[0].clientY; });
+    canvas.addEventListener('touchend', e => {
+      const dx = e.changedTouches[0].clientX - sx;
+      const dy = e.changedTouches[0].clientY - sy;
+      if (Math.abs(dx) > Math.abs(dy)) dir = dx > 0 ? {x:1,y:0} : {x:-1,y:0};
+      else dir = dy > 0 ? {x:0,y:1} : {x:0,y:-1};
+    });
+    window.addEventListener('keydown', e => {
+      if (e.key==='ArrowUp') dir={x:0,y:-1};
+      if (e.key==='ArrowDown') dir={x:0,y:1};
+      if (e.key==='ArrowLeft') dir={x:-1,y:0};
+      if (e.key==='ArrowRight') dir={x:1,y:0};
+    });
+  </script>
+</body>
+</html>

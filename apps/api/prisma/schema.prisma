@@ -1,0 +1,152 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String   @id @default(cuid())
+  username     String   @unique
+  displayName  String
+  passwordHash String
+  avatarUrl    String?
+  birthYear    Int
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  sentFriendships     Friendship[]  @relation("FriendshipFrom")
+  receivedFriendships Friendship[]  @relation("FriendshipTo")
+  hostedLobbies       Lobby[]       @relation("LobbyHost")
+  lobbyMembers        LobbyMember[]
+  sentInvites         LobbyInvite[] @relation("InviteFrom")
+  receivedInvites     LobbyInvite[] @relation("InviteTo")
+  joinRequests        JoinRequest[]
+  messagesSent        Message[]
+  gameSessionsHosted  GameSession[] @relation("GameHost")
+}
+
+model Friendship {
+  id         String   @id @default(cuid())
+  fromUserId String
+  toUserId   String
+  status     String
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  fromUser User @relation("FriendshipFrom", fields: [fromUserId], references: [id])
+  toUser   User @relation("FriendshipTo", fields: [toUserId], references: [id])
+
+  @@unique([fromUserId, toUserId])
+  @@index([toUserId, status])
+}
+
+model Lobby {
+  id             String   @id @default(cuid())
+  name           String
+  privacy        String
+  hostId         String
+  selectedGameId String?
+  status         String   @default("open")
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  host         User          @relation("LobbyHost", fields: [hostId], references: [id])
+  members      LobbyMember[]
+  invites      LobbyInvite[]
+  joinRequests JoinRequest[]
+  messages     Message[]
+  gameSessions GameSession[]
+}
+
+model LobbyMember {
+  id       String   @id @default(cuid())
+  lobbyId  String
+  userId   String
+  role     String
+  joinedAt DateTime @default(now())
+
+  lobby Lobby @relation(fields: [lobbyId], references: [id], onDelete: Cascade)
+  user  User  @relation(fields: [userId], references: [id])
+
+  @@unique([lobbyId, userId])
+}
+
+model LobbyInvite {
+  id         String   @id @default(cuid())
+  lobbyId    String
+  fromUserId String
+  toUserId   String
+  status     String   @default("pending")
+  createdAt  DateTime @default(now())
+
+  lobby    Lobby @relation(fields: [lobbyId], references: [id], onDelete: Cascade)
+  fromUser User  @relation("InviteFrom", fields: [fromUserId], references: [id])
+  toUser   User  @relation("InviteTo", fields: [toUserId], references: [id])
+
+  @@index([toUserId, status])
+}
+
+model JoinRequest {
+  id        String   @id @default(cuid())
+  lobbyId   String
+  userId    String
+  status    String   @default("pending")
+  createdAt DateTime @default(now())
+
+  lobby Lobby @relation(fields: [lobbyId], references: [id], onDelete: Cascade)
+  user  User  @relation(fields: [userId], references: [id])
+
+  @@unique([lobbyId, userId])
+}
+
+model Message {
+  id        String   @id @default(cuid())
+  senderId  String
+  lobbyId   String?
+  dmPeerId  String?
+  body      String
+  createdAt DateTime @default(now())
+
+  sender User   @relation(fields: [senderId], references: [id])
+  lobby  Lobby? @relation(fields: [lobbyId], references: [id], onDelete: Cascade)
+
+  @@index([lobbyId, createdAt])
+  @@index([senderId, dmPeerId, createdAt])
+}
+
+model GameSession {
+  id          String    @id @default(cuid())
+  lobbyId     String
+  gameId      String
+  hostId      String
+  status      String    @default("lobby")
+  resultsJson String?
+  startedAt   DateTime?
+  endedAt     DateTime?
+  createdAt   DateTime  @default(now())
+
+  lobby Lobby @relation(fields: [lobbyId], references: [id], onDelete: Cascade)
+  host  User  @relation("GameHost", fields: [hostId], references: [id])
+}
+
+model Block {
+  id        String   @id @default(cuid())
+  blockerId String
+  blockedId String
+  createdAt DateTime @default(now())
+
+  @@unique([blockerId, blockedId])
+}
+
+model Report {
+  id         String   @id @default(cuid())
+  reporterId String
+  targetId   String?
+  lobbyId    String?
+  reason     String
+  details    String?
+  createdAt  DateTime @default(now())
+}

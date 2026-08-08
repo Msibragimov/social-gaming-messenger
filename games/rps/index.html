@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1" />
+  <title>Rock Paper Scissors</title>
+  <style>
+    :root { color-scheme: dark; }
+    body {
+      margin: 0; font-family: system-ui, sans-serif; background: #12141a; color: #f4f4f5;
+      display: flex; min-height: 100vh; align-items: center; justify-content: center;
+    }
+    .wrap { width: min(420px, 100%); padding: 20px; text-align: center; }
+    h1 { font-size: 1.4rem; margin: 0 0 8px; }
+    p { opacity: .75; }
+    .row { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin: 18px 0; }
+    button {
+      border: 0; border-radius: 14px; padding: 14px 16px; font-size: 1.1rem;
+      background: #2a3142; color: white; min-width: 96px;
+    }
+    button:active { transform: scale(.98); }
+    .status { min-height: 48px; margin-top: 12px; font-size: 1.05rem; }
+    .badge { display:inline-block; padding: 4px 10px; border-radius: 999px; background:#1d2433; font-size:.8rem; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="badge">SGM · RPS</div>
+    <h1>Rock Paper Scissors</h1>
+    <p id="info">Waiting for both players…</p>
+    <div class="row">
+      <button data-choice="rock">✊ Rock</button>
+      <button data-choice="paper">✋ Paper</button>
+      <button data-choice="scissors">✌️ Scissors</button>
+    </div>
+    <div class="status" id="status"></div>
+  </div>
+  <script>
+    const params = new URLSearchParams(location.search);
+    const me = params.get('userId') || 'local';
+    const peer = params.get('peerId') || 'cpu';
+    const sessionId = params.get('sessionId') || '';
+    const apiBase = params.get('apiBase') || '';
+
+    const choices = {};
+    const info = document.getElementById('info');
+    const status = document.getElementById('status');
+
+    function winner(a, b) {
+      if (a === b) return 'draw';
+      if ((a === 'rock' && b === 'scissors') || (a === 'paper' && b === 'rock') || (a === 'scissors' && b === 'paper')) return 'a';
+      return 'b';
+    }
+
+    function maybeFinish() {
+      if (!choices[me] || !choices[peer]) return;
+      const w = winner(choices[me], choices[peer]);
+      let text = `You: ${choices[me]} · Rival: ${choices[peer]} → `;
+      if (w === 'draw') text += 'Draw';
+      else if (w === 'a') text += me === me ? 'You win!' : 'Rival wins';
+      else text += 'Rival wins';
+      // fix: if w==='a' means first arg wins = me
+      if (w === 'a') text = `You: ${choices[me]} · Rival: ${choices[peer]} → You win!`;
+      if (w === 'b') text = `You: ${choices[me]} · Rival: ${choices[peer]} → Rival wins`;
+      if (w === 'draw') text = `You: ${choices[me]} · Rival: ${choices[peer]} → Draw`;
+      status.textContent = text;
+
+      if (window.ReactNativeWebView) {
+        window.ReactNativeWebView.postMessage(JSON.stringify({
+          type: 'game.ended',
+          sessionId,
+          results: { choices, winner: w === 'draw' ? null : (w === 'a' ? me : peer) }
+        }));
+      }
+
+      if (apiBase && sessionId) {
+        fetch(`${apiBase}/games/sessions/${sessionId}/end`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${params.get('token') || ''}`
+          },
+          body: JSON.stringify({ results: { choices, winner: w === 'draw' ? null : (w === 'a' ? me : peer) } })
+        }).catch(() => {});
+      }
+    }
+
+    // Simple local 2P via postMessage bridge OR vs CPU if alone
+    document.querySelectorAll('button[data-choice]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const choice = btn.getAttribute('data-choice');
+        choices[me] = choice;
+        info.textContent = `You picked ${choice}. Waiting…`;
+        if (window.ReactNativeWebView) {
+          window.ReactNativeWebView.postMessage(JSON.stringify({
+            type: 'rps.choice', choice, userId: me, sessionId
+          }));
+        }
+        // Demo fallback: auto rival
+        if (!params.get('peerId')) {
+          const opts = ['rock', 'paper', 'scissors'];
+          choices[peer] = opts[Math.floor(Math.random() * 3)];
+        }
+        maybeFinish();
+      });
+    });
+
+    window.onGameEvent = function(evt) {
+      if (evt?.type === 'rps.choice' && evt.userId && evt.userId !== me) {
+        choices[evt.userId] = evt.choice;
+        choices[peer] = evt.choice;
+        maybeFinish();
+      }
+    };
+  </script>
+</body>
+</html>

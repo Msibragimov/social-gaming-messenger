@@ -1,0 +1,17 @@
+{
+  "expo": {
+    "name": "Social Gaming Messenger",
+    "slug": "social-gaming-messenger",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "scheme": "sgm",
+    "userInterfaceStyle": "dark",
+    "newArchEnabled": true,
+    "plugins": [
+      "expo-router"
+    ],
+    "experiments": {
+      "typedRoutes": true
+    }
+  }
+}
